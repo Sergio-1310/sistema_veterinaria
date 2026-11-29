@@ -1,6 +1,7 @@
 package com.example.huellitasVet.model;
 
 import jakarta.persistence.*;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -27,4 +28,10 @@ public class Propietario {
 
     @Column(nullable = false, unique = true, length = 100)
     private String correo;
+
+    @OneToMany(mappedBy = "propietario", fetch = FetchType.LAZY)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @lombok.ToString.Exclude
+    @lombok.EqualsAndHashCode.Exclude
+    private java.util.List<Mascota> mascotas = new java.util.ArrayList<>();
 }

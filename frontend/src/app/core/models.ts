@@ -13,7 +13,8 @@ export interface Propietario {
   telefono: string;
   correo: string;
 }
-export interface Veterinario extends Propietario {
+export interface Veterinario extends Omit<Propietario, 'telefono'> {
+  telefono: string | null;
   especialidad: string | null;
   activo: boolean;
 }

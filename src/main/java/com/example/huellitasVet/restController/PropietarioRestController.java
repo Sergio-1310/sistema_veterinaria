@@ -1,7 +1,8 @@
 package com.example.huellitasVet.restController;
 
 import com.example.huellitasVet.dto.Solicitudes.Persona;
-import com.example.huellitasVet.model.Propietario;
+import com.example.huellitasVet.dto.Vistas.PropietarioDto;
+import com.example.huellitasVet.service.ErroresDeNegocio;
 import com.example.huellitasVet.service.PropietarioService;
 
 import jakarta.validation.Valid;
@@ -20,38 +21,32 @@ public class PropietarioRestController {
     private final PropietarioService propietarios;
 
     @GetMapping
-    public List<Propietario> listar(@RequestParam(defaultValue = "") String buscar) {
-        return propietarios.buscar(buscar);
+    public List<PropietarioDto> listar(@RequestParam(defaultValue = "") String buscar) {
+        return propietarios.buscar(buscar).stream().map(PropietarioDto::de).toList();
     }
 
     @GetMapping("/{id}")
-    public Propietario detalle(@PathVariable Long id) {
-        return propietarios.obtenerPorId(id).orElseThrow(() -> ErroresApi.ausente("Propietario"));
-    }
-
-    private Propietario guardar(Propietario p, Persona datos) {
-        p.setNombres(datos.nombres().trim());
-        p.setApellidos(datos.apellidos().trim());
-        p.setTelefono(datos.telefono().trim());
-        p.setCorreo(datos.correo().trim());
-        return propietarios.guardar(p);
+    public PropietarioDto detalle(@PathVariable Long id) {
+        return propietarios
+                .obtenerPorId(id)
+                .map(PropietarioDto::de)
+                .orElseThrow(() -> ErroresDeNegocio.ausente("Propietario"));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Propietario crear(@Valid @RequestBody Persona datos) {
-        return guardar(new Propietario(), datos);
+    public PropietarioDto crear(@Valid @RequestBody Persona datos) {
+        return propietarios.guardar(null, datos);
     }
 
     @PutMapping("/{id}")
-    public Propietario editar(@PathVariable Long id, @Valid @RequestBody Persona datos) {
-        return guardar(detalle(id), datos);
+    public PropietarioDto editar(@PathVariable Long id, @Valid @RequestBody Persona datos) {
+        return propietarios.guardar(id, datos);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void eliminar(@PathVariable Long id) {
-        detalle(id);
         propietarios.eliminar(id);
     }
 }

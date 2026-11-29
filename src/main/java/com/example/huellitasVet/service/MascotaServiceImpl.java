@@ -1,8 +1,9 @@
 package com.example.huellitasVet.service;
 
-import static com.example.huellitasVet.restController.ErroresApi.*;
+import static com.example.huellitasVet.service.ErroresDeNegocio.*;
 
 import com.example.huellitasVet.dto.Solicitudes.Paciente;
+import com.example.huellitasVet.dto.Vistas.MascotaDto;
 import com.example.huellitasVet.model.Mascota;
 import com.example.huellitasVet.repository.*;
 
@@ -21,16 +22,20 @@ public class MascotaServiceImpl implements MascotaService {
     private final PropietarioRepository propietarios;
     private final CitaRepository citas;
 
-    public List<Mascota> buscar(Long propietarioId, String especie, String q) {
-        return mascotas.buscar(propietarioId, especie, q);
+    public List<MascotaDto> buscar(Long propietarioId, String especie, String q) {
+        return mascotas.buscar(propietarioId, especie, q).stream().map(MascotaDto::de).toList();
     }
 
-    public Mascota buscarPorId(Long id) {
+    public MascotaDto buscarPorId(Long id) {
+        return MascotaDto.de(buscar(id));
+    }
+
+    private Mascota buscar(Long id) {
         return mascotas.findById(id).orElseThrow(() -> ausente("Paciente"));
     }
 
-    public Mascota guardar(Long id, Paciente datos) {
-        var mascota = id == null ? new Mascota() : buscarPorId(id);
+    public MascotaDto guardar(Long id, Paciente datos) {
+        var mascota = id == null ? new Mascota() : buscar(id);
         var propietario =
                 propietarios
                         .findById(datos.propietarioId())
@@ -41,12 +46,12 @@ public class MascotaServiceImpl implements MascotaService {
         mascota.setSexo(datos.sexo());
         mascota.setFechaNacimiento(datos.fechaNacimiento());
         mascota.setPropietario(propietario);
-        return mascotas.save(mascota);
+        return MascotaDto.de(mascotas.save(mascota));
     }
 
     public void eliminar(Long id) {
         if (!citas.buscar(id, null, null, null, "").isEmpty())
             throw conflicto("La mascota tiene citas asociadas.");
-        mascotas.delete(buscarPorId(id));
+        mascotas.delete(buscar(id));
     }
 }

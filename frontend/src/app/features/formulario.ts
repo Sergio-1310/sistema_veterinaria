@@ -145,6 +145,12 @@ export class Formulario {
     for (const c of this.campos) {
       const reglas: ValidatorFn[] = [];
       if (!c.opcional) reglas.push(Validators.required, Validators.pattern(/[\s\S]*\S[\s\S]*/));
+      if (c.tipo === 'select')
+        reglas.push((control) =>
+          control.value && !this.opciones[c.clave]?.some((o) => o.valor === control.value)
+            ? { opcion: true }
+            : null,
+        );
       if (c.max) reglas.push(Validators.maxLength(c.max));
       if (c.tipo === 'email') reglas.push(Validators.email);
       if (c.tipo === 'tel') reglas.push(Validators.pattern(/^(?=(?:[^0-9]*[0-9]){7})[+\d() -]{7,20}$/));
@@ -222,6 +228,7 @@ export class Formulario {
     const e = this.form.controls[c.clave].errors || {};
     if (e['servidor']) return e['servidor'];
     if (e['required']) return 'Este campo es obligatorio.';
+    if (e['opcion']) return 'Selecciona una opción disponible.';
     if (e['email']) return 'Ingresa un correo electrónico válido.';
     if (e['minlength'] || e['bytes']) return 'Usa al menos 10 caracteres y un máximo de 72 bytes.';
     if (e['maxlength']) return 'El texto supera el máximo permitido.';

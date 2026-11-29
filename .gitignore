@@ -63,3 +63,8 @@ Respaldos/
 *.jar
 *.war
 node_modules/
+*.token
+*.jwt
+*.postman_globals.json
+*.postman_environment.json
+!docs/postman/local.ejemplo.postman_environment.json

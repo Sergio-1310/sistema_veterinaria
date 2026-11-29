@@ -38,6 +38,12 @@ public class ErroresApi {
                 "mensaje", "Otra operación cambió este registro. Vuelve a consultar el detalle.");
     }
 
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    @ResponseStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+    public Map<String, String> contenido() {
+        return Map.of("mensaje", "Envía los datos en formato JSON.");
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, String> integridad() {
@@ -48,13 +54,5 @@ public class ErroresApi {
     public ResponseEntity<?> negocio(ResponseStatusException ex) {
         return ResponseEntity.status(ex.getStatusCode())
                 .body(Map.of("mensaje", Objects.toString(ex.getReason(), "Operación rechazada.")));
-    }
-
-    public static ResponseStatusException ausente(String nombre) {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, nombre + " no encontrado.");
-    }
-
-    public static ResponseStatusException conflicto(String mensaje) {
-        return new ResponseStatusException(HttpStatus.CONFLICT, mensaje);
     }
 }

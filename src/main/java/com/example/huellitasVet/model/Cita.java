@@ -31,11 +31,11 @@ public class Cita {
     private LocalDate fechaProgramada;
     private LocalTime horaProgramada;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "paciente_id")
     private Mascota mascota;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "veterinario_id")
     private Veterinario veterinario;
 }

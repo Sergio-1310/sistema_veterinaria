@@ -1,7 +1,7 @@
 package com.example.huellitasVet.controller;
 
 import com.example.huellitasVet.dto.Solicitudes.Paciente;
-import com.example.huellitasVet.model.Mascota;
+import com.example.huellitasVet.dto.Vistas.MascotaDto;
 import com.example.huellitasVet.service.MascotaService;
 
 import jakarta.validation.Valid;
@@ -20,7 +20,7 @@ public class MascotaController {
     private final MascotaService mascotas;
 
     @GetMapping
-    public List<Mascota> listar(
+    public List<MascotaDto> listar(
             @RequestParam(required = false) Long propietarioId,
             @RequestParam(defaultValue = "") String especie,
             @RequestParam(defaultValue = "") String q) {
@@ -28,18 +28,18 @@ public class MascotaController {
     }
 
     @GetMapping("/{id}")
-    public Mascota detalle(@PathVariable Long id) {
+    public MascotaDto detalle(@PathVariable Long id) {
         return mascotas.buscarPorId(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Mascota crear(@Valid @RequestBody Paciente datos) {
+    public MascotaDto crear(@Valid @RequestBody Paciente datos) {
         return mascotas.guardar(null, datos);
     }
 
     @PutMapping("/{id}")
-    public Mascota editar(@PathVariable Long id, @Valid @RequestBody Paciente datos) {
+    public MascotaDto editar(@PathVariable Long id, @Valid @RequestBody Paciente datos) {
         return mascotas.guardar(id, datos);
     }
 

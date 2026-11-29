@@ -1,5 +1,7 @@
 package com.example.huellitasVet.service;
 
+import com.example.huellitasVet.dto.Solicitudes.Medico;
+import com.example.huellitasVet.dto.Vistas.VeterinarioDto;
 import com.example.huellitasVet.model.Veterinario;
 import com.example.huellitasVet.repository.VeterinarioRepository;
 
@@ -34,10 +36,7 @@ public class VeterinarioService {
     public Veterinario buscarPorId(Long id) {
         return veterinarioRepository
                 .findById(id)
-                .orElseThrow(
-                        () ->
-                                com.example.huellitasVet.restController.ErroresApi.ausente(
-                                        "Veterinario"));
+                .orElseThrow(() -> ErroresDeNegocio.ausente("Veterinario"));
     }
 
     @Transactional
@@ -49,13 +48,21 @@ public class VeterinarioService {
     }
 
     @Transactional
+    public VeterinarioDto guardar(Long id, Medico datos) {
+        var v = id == null ? new Veterinario() : buscarPorId(id);
+        v.setNombres(datos.nombres().trim());
+        v.setApellidos(datos.apellidos().trim());
+        v.setCorreo(datos.correo().trim());
+        v.setTelefono(datos.telefono());
+        v.setEspecialidad(datos.especialidad());
+        return VeterinarioDto.de(guardar(v));
+    }
+
+    @Transactional
     @PreAuthorize("hasRole('ADMIN')")
-    public void desactivar(Long id) {
-
-        int filasAfectadas = veterinarioRepository.desactivar(id);
-
-        if (filasAfectadas == 0) {
-            throw new RuntimeException("Veterinario no encontrado");
-        }
+    public VeterinarioDto activar(Long id, boolean activo) {
+        var v = buscarPorId(id);
+        v.setActivo(activo);
+        return VeterinarioDto.de(v);
     }
 }

@@ -1,5 +1,7 @@
 package com.example.huellitasVet.service;
 
+import com.example.huellitasVet.dto.Solicitudes.Persona;
+import com.example.huellitasVet.dto.Vistas.PropietarioDto;
 import com.example.huellitasVet.model.Propietario;
 import com.example.huellitasVet.repository.PropietarioRepository;
 
@@ -41,14 +43,34 @@ public class PropietarioService {
     public Propietario guardar(Propietario propietario) {
         if (propietario.getId() == null
                 && propietarioRepository.existsByCorreo(propietario.getCorreo())) {
-            throw com.example.huellitasVet.restController.ErroresApi.conflicto(
-                    "Ya existe un propietario registrado con ese correo.");
+            throw ErroresDeNegocio.conflicto("Ya existe un propietario registrado con ese correo.");
         }
         return propietarioRepository.save(propietario);
     }
 
     @Transactional
     public void eliminar(Long id) {
-        propietarioRepository.deleteById(id);
+        var propietario =
+                propietarioRepository
+                        .findById(id)
+                        .orElseThrow(() -> ErroresDeNegocio.ausente("Propietario"));
+        if (org.hibernate.Hibernate.size(propietario.getMascotas()) > 0) {
+            throw ErroresDeNegocio.conflicto("El propietario tiene mascotas asociadas.");
+        }
+        propietarioRepository.delete(propietario);
+    }
+
+    @Transactional
+    public PropietarioDto guardar(Long id, Persona datos) {
+        var p =
+                id == null
+                        ? new Propietario()
+                        : obtenerPorId(id)
+                                .orElseThrow(() -> ErroresDeNegocio.ausente("Propietario"));
+        p.setNombres(datos.nombres().trim());
+        p.setApellidos(datos.apellidos().trim());
+        p.setTelefono(datos.telefono().trim());
+        p.setCorreo(datos.correo().trim());
+        return PropietarioDto.de(guardar(p));
     }
 }

@@ -21,10 +21,11 @@ public interface CitaRepository extends JpaRepository<Cita, Long> {
 
     long countByEstadoAndFechaProgramada(String estado, LocalDate fecha);
 
+    @EntityGraph(attributePaths = {"mascota", "veterinario"})
     @Query(
             "select c from Cita c where c.estado='PROGRAMADA' and (c.fechaProgramada>:hoy or"
-                + " (c.fechaProgramada=:hoy and c.horaProgramada>=:hora)) order by"
-                + " c.fechaProgramada,c.horaProgramada,c.id")
+                    + " (c.fechaProgramada=:hoy and c.horaProgramada>=:hora)) order by"
+                    + " c.fechaProgramada,c.horaProgramada,c.id")
     List<Cita> proximas(
             LocalDate hoy, LocalTime hora, org.springframework.data.domain.Pageable limite);
 

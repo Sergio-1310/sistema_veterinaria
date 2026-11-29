@@ -2,7 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { Router, CanActivateFn } from '@angular/router';
 import { catchError, firstValueFrom, throwError } from 'rxjs';
-import { environment } from '../../environments/environment';
+import { environment, esRecursoApi } from '../../environments/environment';
 import { Rol, Usuario } from './models';
 
 const tokenKey = 'huellitas.sesion';
@@ -58,7 +58,7 @@ export const proteger: CanActivateFn = async (ruta) => {
 
 export const autenticacion: HttpInterceptorFn = (req, next) => {
   const sesion = inject(Sesion);
-  const local = req.url.startsWith(environment.api + '/') && req.url !== environment.api + '/auth/login';
+  const local = esRecursoApi(req.url) && new URL(req.url, document.baseURI).href !== environment.api + '/auth/login';
   const token = local ? sesion.token() : null;
   return next(token ? req.clone({ setHeaders: { Authorization: 'Bearer ' + token } }) : req).pipe(
     catchError((e) => {
@@ -69,10 +69,17 @@ export const autenticacion: HttpInterceptorFn = (req, next) => {
 };
 
 export function mensaje(e: unknown): string {
-  if (e instanceof HttpErrorResponse)
-    return (
-      e.error?.mensaje ||
-      (e.status === 0 ? 'No se pudo conectar con la API.' : 'No se pudo completar la operación.')
-    );
-  return 'No se pudo completar la operación.';
+  const generico = 'No se pudo completar la operación.';
+  if (!(e instanceof HttpErrorResponse)) return generico;
+  if (e.status >= 500) return 'Ocurrió un error en el servidor. Intenta de nuevo.';
+  const mensajes: Record<number,string> = {
+    0: 'No se pudo conectar con la API.',
+    400: 'Revisa los datos ingresados.',
+    401: 'Inicia sesión para continuar.',
+    403: 'No tienes permiso para esta operación.',
+    404: 'El registro solicitado no existe.',
+    409: 'La operación entra en conflicto con otro registro.',
+    415: 'El formato enviado no es compatible.'
+  };
+  return (typeof e.error?.mensaje === 'string' && e.error.mensaje) || mensajes[e.status] || generico;
 }

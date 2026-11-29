@@ -1,7 +1,8 @@
 package com.example.huellitasVet.controller;
 
 import com.example.huellitasVet.dto.Solicitudes;
-import com.example.huellitasVet.model.Usuario;
+import com.example.huellitasVet.dto.Vistas.Perfil;
+import com.example.huellitasVet.dto.Vistas.SesionIniciada;
 import com.example.huellitasVet.repository.UsuarioRepository;
 import com.example.huellitasVet.security.JwtUtil;
 
@@ -15,8 +16,6 @@ import org.springframework.security.core.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Map;
-
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/auth")
@@ -26,7 +25,7 @@ public class AuthController {
     private final JwtUtil jwt;
 
     @PostMapping("/login")
-    public Map<String, Object> login(@Valid @RequestBody Solicitudes.Login datos) {
+    public SesionIniciada login(@Valid @RequestBody Solicitudes.Login datos) {
         try {
             var usuario = usuarios.findByEmail(datos.email().trim()).orElse(null);
             manager.authenticate(
@@ -34,7 +33,7 @@ public class AuthController {
                             datos.email().trim(), datos.password()));
             if (usuario == null || !Boolean.TRUE.equals(usuario.getActivo()))
                 throw new BadCredentialsException("Cuenta no disponible");
-            return Map.of("token", jwt.emitir(usuario), "usuario", usuario);
+            return new SesionIniciada(jwt.emitir(usuario), Perfil.de(usuario));
         } catch (AuthenticationException ex) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "Correo o contraseña incorrectos.");
@@ -42,9 +41,10 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public Usuario perfil(Authentication auth) {
+    public Perfil perfil(Authentication auth) {
         return usuarios.findByEmail(auth.getName())
                 .filter(u -> Boolean.TRUE.equals(u.getActivo()))
+                .map(Perfil::de)
                 .orElseThrow(
                         () ->
                                 new ResponseStatusException(

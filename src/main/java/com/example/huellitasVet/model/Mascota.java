@@ -34,7 +34,7 @@ public class Mascota {
     private java.time.LocalDate fechaNacimiento;
     private String sexo;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "propietario_id")
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Propietario propietario;

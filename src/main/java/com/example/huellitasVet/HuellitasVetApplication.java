@@ -6,8 +6,12 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class HuellitasVetApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(HuellitasVetApplication.class, args);
-	}
+    @org.springframework.context.annotation.Bean
+    java.time.Clock relojClinica() {
+        return java.time.Clock.systemDefaultZone();
+    }
 
+    public static void main(String[] args) {
+        SpringApplication.run(HuellitasVetApplication.class, args);
+    }
 }

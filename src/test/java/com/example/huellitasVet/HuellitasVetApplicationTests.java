@@ -36,10 +36,13 @@ class HuellitasVetApplicationTests {
     final HttpClient http = HttpClient.newHttpClient();
     final String clave = UUID.randomUUID().toString();
 
+    static java.security.Key llavePruebas;
+
     @DynamicPropertySource
     static void configurar(DynamicPropertyRegistry props) {
         byte[] bytes = new byte[32];
         new java.security.SecureRandom().nextBytes(bytes);
+        llavePruebas = io.jsonwebtoken.security.Keys.hmacShaKeyFor(bytes);
         props.add("app.jwt.secret", () -> Base64.getEncoder().encodeToString(bytes));
     }
 
@@ -88,6 +91,35 @@ class HuellitasVetApplicationTests {
     }
 
     @Test
+    void preflightDistingueOrigenConfigurado() throws Exception {
+        for (String origen : List.of("http://localhost:4200", "https://otro.example.invalid")) {
+            var req =
+                    HttpRequest.newBuilder(URI.create("http://localhost:" + puerto + "/api/citas"))
+                            .header("Origin", origen)
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "authorization, content-type")
+                            .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                            .build();
+            var res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (origen.equals("http://localhost:4200")) {
+                assertEquals(200, res.statusCode());
+                assertEquals(
+                        origen,
+                        res.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
+                assertTrue(
+                        res.headers()
+                                .firstValue("Access-Control-Allow-Headers")
+                                .orElseThrow()
+                                .toLowerCase()
+                                .contains("authorization"));
+            } else {
+                assertEquals(403, res.statusCode());
+                assertTrue(res.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
+            }
+        }
+    }
+
+    @Test
     void flujoDeRecepcionClinicaYAdministracion() throws Exception {
         var admin = new Usuario();
         admin.setNombre("Administración");
@@ -96,6 +128,24 @@ class HuellitasVetApplicationTests {
         admin.setPassword(encoder.encode(clave));
         usuarios.save(admin);
         String a = sesion(admin.getEmail());
+        String vencido =
+                io.jsonwebtoken.Jwts.builder()
+                        .setSubject(admin.getId().toString())
+                        .claim("v", admin.getVersionSesion())
+                        .setExpiration(new Date(1000))
+                        .signWith(llavePruebas)
+                        .compact();
+        llamar(401, "GET", "/api/auth/me", vencido, null);
+        llamar(404, "GET", "/api/citas/99999999", a, null);
+        var incompatible =
+                HttpRequest.newBuilder(URI.create("http://localhost:" + puerto + "/api/citas"))
+                        .header("Authorization", "Bearer " + a)
+                        .header("Content-Type", "text/plain")
+                        .POST(HttpRequest.BodyPublishers.ofString("texto"))
+                        .build();
+        var res415 = http.send(incompatible, HttpResponse.BodyHandlers.ofString());
+        assertEquals(415, res415.statusCode());
+        assertTrue(json.readTree(res415.body()).has("mensaje"));
         String recepcion = "recepcion@test.invalid", medico = "medico@test.invalid";
         llamar(401, "GET", "/api/mascotas", null, null);
         llamar(401, "POST", "/api/auth/login", null, Map.of("email", recepcion, "password", clave));
@@ -130,7 +180,9 @@ class HuellitasVetApplicationTests {
                         "password",
                         clave));
         String r = sesion(recepcion), v = sesion(medico);
-        assertFalse(llamar(200, "GET", "/api/usuarios", a, null).contains("password"));
+        String cuentas = llamar(200, "GET", "/api/usuarios", a, null);
+        assertFalse(cuentas.contains("password"));
+        assertFalse(cuentas.contains("versionSesion"));
         llamar(403, "GET", "/api/usuarios", r, null);
         llamar(403, "POST", "/veterinarios/guardar", r, Map.of());
         llamar(400, "POST", "/api/propietarios", r, Map.of());
@@ -149,7 +201,11 @@ class HuellitasVetApplicationTests {
         var pet = Map.of("nombre", "Luna", "especie", "Gato", "propietarioId", propietario);
         long mascota = id(llamar(201, "POST", "/api/mascotas", r, pet));
         llamar(200, "PUT", "/api/mascotas/" + mascota, r, pet);
-        llamar(409, "DELETE", "/api/propietarios/" + propietario, r, null);
+        assertEquals(
+                "El propietario tiene mascotas asociadas.",
+                json.readTree(llamar(409, "DELETE", "/api/propietarios/" + propietario, r, null))
+                        .get("mensaje")
+                        .asString());
         long vet =
                 id(
                         llamar(

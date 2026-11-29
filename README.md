@@ -1,6 +1,6 @@
 # HuellitasVet
 
-Aplicación de gestión interna de una clínica veterinaria. El Avance 3 conecta un frontend Angular 22 con una API Spring Boot 4.1, Java 21, JPA y MySQL. La recepción vincula pacientes con propietarios y programa citas. El veterinario registra la atención y el administrador gestiona el equipo y sus accesos. El portal público de clientes del alcance preliminar queda fuera de este avance.
+Aplicación de gestión interna de una clínica veterinaria. Angular 22, TypeScript y SCSS forman la interfaz. Spring Boot 4.1 con Java 21, Spring Security, JWT y Spring Data JPA/Hibernate expone la API y persiste los datos en MySQL. La recepción vincula pacientes con propietarios y programa citas. El veterinario registra la atención y el administrador gestiona el equipo y sus accesos.
 
 ## Instalación nueva en Windows con VS Code
 
@@ -119,32 +119,25 @@ WHERE paciente_id IS NULL OR veterinario_id IS NULL
 - `frontend/src/app/core/` contiene la sesión, el interceptor, los modelos TypeScript y el servicio HTTP. `features/` implementa el inicio, el dashboard, los listados, las fichas y los formularios. `shared/` contiene la tabla y los iconos reutilizables. `src/styles.scss` define los estilos globales.
 - `frontend/src/app/app.routes.ts` define las rutas con carga diferida, los parámetros, el acceso por rol, el acceso denegado y la página no encontrada.
 
-| Recurso | Operaciones |
-| --- | --- |
-| `/api/auth` | `POST /login` con email y password, `GET /me` con Bearer |
-| `/api/propietarios` | Listar con `buscar`, crear, consultar, editar y eliminar por ID si no tiene mascotas vinculadas |
-| `/api/mascotas` | Listar con `q`, `especie` o `propietarioId`, crear, consultar, editar y eliminar si no tiene citas |
-| `/api/veterinarios` | Listar con `q` y `activo`, crear, consultar, editar y `PATCH /{id}/activo` |
-| `/api/citas` | Listar con `q`, `fecha`, `estado`, `mascotaId` o `veterinarioId`, crear, consultar, editar y cancelar con `DELETE /{id}` |
-| `/api/citas/{id}/atencion` | `POST` con diagnóstico, tratamiento y observaciones |
-| `/api/historial` | Listar con `q` o `mascotaId` y consultar por ID |
-| `/api/usuarios` | Listar, crear, consultar, editar, `PATCH /{id}/activo` y `PUT /{id}/password` |
-| `/api/dashboard` | Resumen y próximas citas |
+El flujo principal sigue **Angular → HttpClient e interceptor → Spring Security → controlador REST → servicio transaccional → repositorio JPA → MySQL**.
 
-Los listados y detalles usan GET. Las altas usan POST y devuelven 201. Las ediciones usan PUT. Las operaciones de activación reciben un objeto con el booleano `activo`. Los errores de solicitud devuelven `mensaje` y, cuando corresponde, `campos`. Un 401 indica que se requiere iniciar sesión, un 403 indica acceso insuficiente y un 409 indica un conflicto de negocio o integridad.
+- [Repositorio del equipo y rama angular](https://github.com/Sergio-1310/sistema_veterinaria/tree/angular)
+- [Endpoints, roles, entradas, respuestas y colección Postman](docs/api.md)
+- [Seis diagramas y diccionario de datos](docs/arquitectura.md)
+- [Evidencias por módulo, consultas JPQL y resultados de las pruebas](docs/verificacion.md)
 
 ## Verificación
 
 Desde la raíz:
 
 ```powershell
-.\mvnw.cmd clean package
+.\mvnw.cmd clean test
 cd frontend
 npm.cmd ci
 npm.cmd run build
 ```
 
-La prueba Maven arranca el servidor HTTP con H2 en memoria. Recorre las tres cuentas y comprueba validación, duplicados, protección de registros relacionados, cambios de estado, historial, restricción de rutas y revocación de sesiones.
+Maven ejecuta pruebas de servicio con Mockito, pruebas de persistencia y rollback con H2 en memoria y pruebas HTTP de integración, sesión y permisos.
 
 La prueba Playwright en `frontend/e2e/clinica.spec.ts` usa navegador real y crea registros de prueba. Para repetirla, inicia una **copia MySQL de pruebas** ya migrada, configura `DB_URL` para esa copia y `SERVER_PORT=18083` en la terminal del backend. En otra terminal, desde `frontend`, define `E2E_EMAIL` y `E2E_PASSWORD` de un administrador de esa copia. La prueba crea cuentas clínicas exclusivas de esa ejecución y arranca su propio servidor Angular en el puerto 14203.
 
@@ -155,3 +148,13 @@ npm.cmd test
 
 El comando utiliza Microsoft Edge instalado. Con Chromium de Playwright, instala el navegador con `npx.cmd playwright install chromium` y usa el canal `chromium`. Las pruebas se ejecutan contra una base separada de la clínica.
 Para comprobar persistencia, toma el ID de la ficha creada en el primer recorrido, reinicia el backend de pruebas y define `E2E_FICHA_ANTERIOR` con ese ID antes de repetir `npm.cmd test`. La segunda prueba inicia una sesión nueva, abre esa misma ficha y verifica el estado de su cita.
+
+## Despliegue de Angular, API y MySQL
+
+1. Prepara una instancia **MySQL persistente**. Ejecuta el esquema inicial solo en una base nueva. Asigna a la cuenta de ejecución los permisos de lectura y escritura de las seis tablas. Configura el acceso de red desde la API y TLS según el proveedor.
+2. Desde la raíz genera el ejecutable con `.\mvnw.cmd clean package`. En el servicio Java 21 configura `DB_URL` (JDBC hacia MySQL), `DB_USER`, `DB_PASSWORD` y `JWT_SECRET` (32 bytes aleatorios o más, en Base64). Conserva la misma clave tras los reinicios. Define `SERVER_ADDRESS=0.0.0.0`, `SERVER_PORT` con el puerto del servicio y `ANGULAR_ORIGIN` con el origen HTTPS exacto del frontend, sin ruta ni barra final. Guarda las credenciales en los secretos del alojamiento.
+3. Para el primer inicio sobre una tabla de usuarios vacía, configura temporalmente `SPRING_PROFILES_ACTIVE=bootstrap`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Inicia el JAR con `java -jar target/huellitasVet-0.0.1-SNAPSHOT.jar` desde la raíz, o con el nombre del JAR copiado en el servidor. Tras crear el administrador, retira las tres variables de bootstrap y reinicia normalmente.
+4. Desde `frontend` ejecuta `npm.cmd ci` y `npm.cmd run build`. Publica el **contenido** de `dist/frontend/browser/` en el alojamiento estático. Si la API tiene un dominio propio, configura en el `index.html` publicado el contenido del meta `huellitas-api` con la URL HTTPS completa de la API, incluida la ruta `/api`. Con frontend y API en el mismo dominio, conserva `/api` y dirige esa ruta al JAR desde el proxy.
+5. Configura el alojamiento para servir archivos estáticos existentes y devolver `/index.html` en las rutas de navegación Angular, después de resolver las rutas de API. Habilita HTTPS y evita cachear indefinidamente `index.html`. Abre `/login`, inicia sesión, inspecciona en **Red** el 200 de `/api/dashboard` y recarga una ficha desde su URL. Reinicia la API y vuelve a abrir la ficha para comprobar la persistencia.
+
+El build, el JAR y la integración entre orígenes se pueden verificar localmente. La URL pública depende de la contratación o asignación de alojamiento, los dominios, TLS y los secretos de ese entorno.

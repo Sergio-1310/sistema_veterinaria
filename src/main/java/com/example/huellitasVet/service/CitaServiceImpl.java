@@ -1,6 +1,6 @@
 package com.example.huellitasVet.service;
 
-import static com.example.huellitasVet.restController.ErroresApi.*;
+import static com.example.huellitasVet.service.ErroresDeNegocio.*;
 
 import com.example.huellitasVet.dto.*;
 import com.example.huellitasVet.model.*;
@@ -26,6 +26,7 @@ public class CitaServiceImpl implements CitaService {
     private final MascotaRepository mascotas;
     private final AtencionRepository atenciones;
     private final EntityManager entidades;
+    private final Clock reloj;
 
     public List<ResumenCita> buscar(
             Long mascotaId, Long veterinarioId, LocalDate fecha, String estado, String q) {
@@ -47,7 +48,7 @@ public class CitaServiceImpl implements CitaService {
 
     public ResumenCita guardar(Long id, Solicitudes.Turno datos) {
         Cita cita = id == null ? new Cita() : programada(id);
-        if (LocalDateTime.of(datos.fecha(), datos.hora()).isBefore(LocalDateTime.now())
+        if (LocalDateTime.of(datos.fecha(), datos.hora()).isBefore(LocalDateTime.now(reloj))
                 || datos.hora().getSecond() != 0
                 || datos.hora().getNano() != 0) {
             throw new ResponseStatusException(
@@ -86,7 +87,7 @@ public class CitaServiceImpl implements CitaService {
                     HttpStatus.FORBIDDEN, "La cita está asignada a otro veterinario.");
         var atencion = new Atencion();
         atencion.setCita(cita);
-        atencion.setFecha(LocalDate.now());
+        atencion.setFecha(LocalDate.now(reloj));
         atencion.setDiagnostico(datos.diagnostico().trim());
         atencion.setTratamiento(datos.tratamiento().trim());
         atencion.setObservaciones(datos.observaciones());
